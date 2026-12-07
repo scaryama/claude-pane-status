@@ -1,4 +1,4 @@
-"""실제 claude 를 mod 와 함께 가상 콘솔에서 띄워 상태별 배경색이 나오는지 본다(모델 호출이 든다).
+"""실제 claude 를 mod 와 함께 가상 콘솔에서 띄워 장면마다 칠한 상태를 paint.log 로 본다(모델 호출이 든다).
 
 python tests/live_claude.py <결과 폴더>
 """
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paint  # noqa: E402
 from conpty import PseudoConsole  # noqa: E402
 
-OSC_BG = re.compile(r"\x1b\]11;(#[0-9a-fA-F]{6})")
+PAINTED = re.compile(r"pid=(\d+) \w+->(\w+) ok$")
 ANSI = re.compile(r"\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[=>()][0-9A-Za-z]?")
 
 
@@ -25,7 +25,6 @@ class Live:
     def __init__(self, out_dir):
         self.out = Path(out_dir)
         self.out.mkdir(parents=True, exist_ok=True)
-        self.names = {v.lower(): k for k, v in paint.load_colors().items()}
         self.work = Path(tempfile.mkdtemp(prefix="pane-status-live-"))
         self.log_mark = paint.LOG_PATH.stat().st_size if paint.LOG_PATH.exists() else 0
         argv = [
@@ -42,8 +41,10 @@ class Live:
     def text(self, start=0):
         return ANSI.sub("", self.pc.output()[start:]).replace("\r", "")
 
-    def colors(self, start=0):
-        return [self.names.get(c.lower(), c) for c in OSC_BG.findall(self.pc.output()[start:])]
+    def painted(self, start=0):
+        """paint.log 의 start 번째 줄부터 이 claude 에 칠한 상태들(셸이 돌아 바뀐 것은 바뀐 뒤 이름)."""
+        found = [PAINTED.search(ln) for ln in self.paint_log()[start:]]
+        return [m.group(2) for m in found if m and int(m.group(1)) == self.pc.pid]
 
     def wait(self, predicate, timeout):
         deadline = time.monotonic() + timeout
@@ -63,21 +64,20 @@ class Live:
         self.pc.send("\r")
 
     def step(self, name, expect_seq, line=None, after=None, timeout=90, settle=4):
-        mark = len(self.pc.output())
+        mark = len(self.paint_log())
         sent_at = self.now()
         if line is not None:
             self.type_line(line)
         if after:
-            after(mark)
+            after()
 
         def has_seq():
-            seen = self.colors(mark)
-            it = iter(seen)
+            it = iter(self.painted(mark))
             return all(any(s == want for s in it) for want in expect_seq)
 
         ok = self.wait(has_seq, timeout)
         time.sleep(settle)
-        seen = self.colors(mark)
+        seen = self.painted(mark)
         self.results.append({"name": name, "ok": ok, "expect": expect_seq, "seen": seen, "sent_at": sent_at, "done_at": self.now()})
         print(f"[{self.now():7.2f}] {name}: {'OK' if ok else 'FAIL'} expect={expect_seq} seen={seen}", flush=True)
         return ok
@@ -132,9 +132,9 @@ def main(out_dir):
             "Do not answer in text. Your only action must be one AskUserQuestion tool call asking which color I prefer, with the two options Red and Blue.",
             settle=2,
         )
-        lv.step("① 질문 창 취소", ["done"], after=lambda m: lv.pc.send("\x1b"), timeout=60)
+        lv.step("① 질문 창 취소", ["done"], after=lambda: lv.pc.send("\x1b"), timeout=60)
         lv.step("② 권한 요청", ["working", "question"], "Use the Bash tool to run exactly: mkdir perm_probe_dir", settle=2)
-        lv.step("② 권한 요청 취소", ["done"], after=lambda m: lv.pc.send("\x1b"), timeout=60)
+        lv.step("② 권한 요청 취소", ["done"], after=lambda: lv.pc.send("\x1b"), timeout=60)
         lv.step(
             "⑤ 백그라운드 셸",
             ["working", "working"],

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,10 @@ class ColorsTest(unittest.TestCase):
     def test_sequences(self):
         self.assertEqual(paint.background_sequence("#2f1820"), "\x1b]11;#2f1820\x1b\\")
         self.assertEqual(paint.background_sequence(None), "\x1b]111\x1b\\")
+
+    def test_done_restores_original_color_by_default(self):
+        colors = paint.load_colors(Path(tempfile.mkdtemp()) / "none.json")
+        self.assertEqual(paint.background_sequence(colors["done"]), "\x1b]111\x1b\\")
 
 
 class FindClaudeTest(unittest.TestCase):
@@ -100,7 +105,8 @@ def run_paint(*args, sessions_dir=None, config=None, log=None):
     cmd += ["--sessions-dir", sessions_dir or tempfile.mkdtemp()]
     cmd += ["--config", config or str(Path(tempfile.mkdtemp()) / "none.json")]
     cmd += ["--log", log or str(Path(tempfile.mkdtemp()) / "paint.log")]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=env, timeout=20)
 
 
 class LogTest(unittest.TestCase):
@@ -133,7 +139,7 @@ class ConsoleTest(unittest.TestCase):
         cls.b.close()
 
     def test_each_state_reaches_only_its_console(self):
-        for state in ("question", "working", "done"):
+        for state in ("question", "working"):
             with self.subTest(state=state):
                 a_mark, b_mark = len(self.a.output()), len(self.b.output())
                 ran = run_paint(state, "--pid", str(self.a_pid))
@@ -160,10 +166,12 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stderr)
         self.assertGreaterEqual(self.a.wait_for("\x1b]11;#010203", 3, mark), 0)
 
-    def test_reset_writes_to_console(self):
-        ran = run_paint("reset", "--pid", str(self.a_pid))
-        self.assertEqual(ran.returncode, 0, ran.stderr)
-        self.assertEqual(ran.stdout.strip(), "reset")
+    def test_reset_and_done_write_to_console(self):
+        for state in ("reset", "done"):
+            with self.subTest(state=state):
+                ran = run_paint(state, "--pid", str(self.a_pid))
+                self.assertEqual(ran.returncode, 0, ran.stderr)
+                self.assertEqual(ran.stdout.strip(), state)
 
 
 if __name__ == "__main__":

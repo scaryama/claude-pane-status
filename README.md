@@ -6,8 +6,7 @@ A Claude Code plugin that colors each Windows Terminal pane's background by the 
 |---|---|---|
 | Question pending | A question or permission dialog is open, or the last reply ends with `?` | `#2f1820` light red |
 | Working | Claude is working, or the turn has ended but a background shell is still running | `#161c2e` light blue |
-| Done | The turn has ended (including Esc) | `#15241b` light green |
-| - | The session ends or `/clear` | Original color |
+| Done | The turn has ended (including Esc), the session ends, or `/clear` | Original color |
 
 ## Requirements
 
