@@ -1,5 +1,5 @@
 {
   "name": "pane-status",
-  "version": "0.1.0",
-  "description": "세션 상태(질문 대기·작업 중·완료)를 그 세션이 도는 터미널 창 배경색으로 칠한다"
+  "author": { "name": "scaryama" },
+  "description": "Colors each Windows Terminal pane's background by its Claude Code session state: question pending, working, done"
 }
