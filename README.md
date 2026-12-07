@@ -31,18 +31,6 @@ It applies to sessions started afterwards. In a session that is already open, ru
 - Update: `claude plugin update pane-status@claude-pane-status`
 - Uninstall: `claude plugin uninstall pane-status@claude-pane-status`
 
-To change the colors or modify the code, install from a clone instead. Claude Code then reads that folder directly, so after an edit you only need `/reload-plugins`.
-
-```
-git clone https://github.com/scaryama/claude-pane-status
-claude plugin marketplace add <path to the clone>
-claude plugin install pane-status@claude-pane-status
-```
-
-## Colors
-
-In a clone install, copy `config.example.json` to `config.json` and edit the `#rrggbb` values. They take effect from the next paint.
-
 ## Tests
 
 ```
